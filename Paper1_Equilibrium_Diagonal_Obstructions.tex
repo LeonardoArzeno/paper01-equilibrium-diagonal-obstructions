@@ -1,0 +1,464 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\F}{\mathbb{F}}
+
+\title{\textbf{Asymptotic $L^2$-Orthogonality of Truncated Liouville Divisor Sums, Spectral Diagonal Constants, and Formally Verified Parity-Barrier Obstructions}}
+
+\author{Leonardo Arzeno}
+\date{November 30, 2026 (revised December 2, 2026)}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We study the square-root truncated Liouville divisor sum
+\[
+L(n) = \sum_{\substack{d \mid n \\ d^2 < n}} \lambda(d)
+\]
+and its shifted correlations $S_h(x) = \sum_{n=1}^{x} L(n)\,L(n + 2h)$ arising from the determinant equation $e\ell - dk = 2h$. First, using only the Prime Number Theorem for the Liouville function $\lambda$, we prove unconditionally that the full square-root diagonal satisfies
+\[
+D(x) = \sum_{n=1}^{x} L(n)^2 = C_{\mathrm{diag}}^{(\lambda)}\,x + O\!\left(x \exp\!\left(-c\sqrt{\ln x}\right)\right),
+\]
+and that the same asymptotic holds for every sub-square-root cutoff $L_{\le x^\alpha}$ ($0 < \alpha < 1/2$), with an explicit strictly positive spectral constant
+\[
+C_{\mathrm{diag}}^{(\lambda)} = \frac{6}{\pi^2}\int_1^\infty \frac{A(t)^2}{t}\,dt = \frac{3}{\pi^3}\int_{-\infty}^{\infty}\left|\frac{\zeta(2+2it)}{it\,\zeta(1+it)}\right|^2 dt \approx 0.574121876 \ge \frac{6}{\pi^2}\ln 2,
+\]
+where $A(t) = \sum_{m \le t} \lambda(m)/m$. The proof sums over one divisor variable first and applies the Prime Number Theorem for $\lambda$ on intervals, so no fractional-part estimate is needed. An exact segmented sieve up to $x = 10^{12}$ gives $D(10^{12}) = 574{,}121{,}944{,}751$ and $|D(x) - C_{\mathrm{diag}}^{(\lambda)} x| \le 0.81\sqrt{x}$ for $10^4 \le x \le 10^{12}$; we also document the cancellation between the medium-divisor tail $\sum L_{> Y_0}^2 \asymp x$ and the cross term $2\sum L_{\le Y_0} L_{> Y_0} \asymp -x$. Conditionally on the off-diagonal cancellation $S_h(x) = o(x)$, which we verify numerically across the Polymath8b shift family $h \in \{1, \dots, 123\}$ up to $x = 10^7$ ($99.26\%$ uniform cancellation, $99.89\%$ of the residual bias accounted for by the P\'olya main term $M_h$), the family $\{L(n+2h)\}_{h \ge 0}$ is asymptotically orthogonal in $L^2([1, x])$. We also compute the M\"obius analogue $C_{\mathrm{diag}}^{(\mu)} \approx 0.440764$ via the Dedekind $\psi$ function, and show that the congruence structure of its main term is invariant under $h \mapsto 2h$ for odd $h$. Finally, we present complete, sorry-free Lean~4 formalizations (using only standard axioms) of four structural parity-barrier obstructions: uniqueness of $L(n)$ on $d < \sqrt{n}$, the top-certificate inequality $2(V_C - Q_C) \le \omega(t)$, parity annihilation and Chen asymmetry for the joint cutoff $L(m^2 - 1)$, and the mod-$3$ obstruction for cyclic cubic $2$-torsion conductors on $6k - 1$.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Liouville function, truncated divisor sums, asymptotic orthogonality, spectral constant, parity barrier, Lean~4 formalization.
+
+\noindent\textbf{MSC 2020:} 11N37, 11N36, 11M06, 68V20.
+
+\section{Introduction}
+
+Let $\lambda(n) = (-1)^{\Omega(n)}$ denote the Liouville function, where $\Omega(n)$ counts prime factors of $n$ with multiplicity. For $n \ge 1$, define the square-root truncated divisor sum
+\begin{equation}\label{eq:Ldef}
+L(n) = \sum_{\substack{d \mid n \\ d^2 < n}} \lambda(d).
+\end{equation}
+The arithmetic function $L(n)$ exhibits three elementary structural properties (formally proved in \texttt{EquilibrioFamilia.lean}):
+\begin{enumerate}
+    \item $L(p) = +1$ for every prime $p$;
+    \item $L(n) = 0$ for every non-square integer $n \ge 2$ with $\Omega(n)$ even (in particular, every semiprime $n = p_1 p_2$ with $p_1 \neq p_2$);
+    \item $L(p_1 p_2 p_3) = -2$ for every balanced product of three distinct primes $p_1 < p_2 < p_3 < p_1 p_2$.
+\end{enumerate}
+
+For any even shift $\Delta = 2h$ ($h \ge 1$), factoring $n = dk$ ($d < k$) and $n + 2h = e\ell$ ($e < \ell$) maps the shifted correlation
+\begin{equation}\label{eq:Sh}
+S_h(x) = \sum_{n=1}^{x} L(n)\,L(n + 2h) = P_h(x) + R_h(x)
+\end{equation}
+onto integer matrices $\begin{pmatrix} e & d \\ k & \ell \end{pmatrix}$ of determinant $e\ell - dk = 2h$, where $P_h(x) = \#\{p \le x : p, p+2h \text{ prime}\}$ and $R_h(x)$ runs only over non-prime pairs of odd $\Omega$ (or squares).
+
+In this paper we develop a complete analytic, numerical, and formally verified theory of the operator $L(n)$ and its shifted family:
+\begin{itemize}
+    \item In Section~\ref{sec:family}, we present the double-counting decomposition $S_h(x) = M_h(x) + E_h(x)$ and its exact verification across all $123$ Polymath8b shifts $h = 1, \dots, 123$ up to $x = 10^7$.
+    \item In Section~\ref{sec:diag}, we give a complete, unconditional proof of the diagonal asymptotic $D(x) = \sum_{n \le x} L(n)^2 = C_{\mathrm{diag}}^{(\lambda)} x + O(x\exp(-c\sqrt{\ln x}))$ using only the Prime Number Theorem for $\lambda$, deriving both the integral and Mellin--Plancherel formulas for $C_{\mathrm{diag}}^{(\lambda)} \approx 0.574121876 > 0$, deducing asymptotic $L^2$-orthogonality of $\{L(n+2h)\}_{h \ge 0}$ conditionally on $S_h(x) = o(x)$, and computing the M\"obius analogue $C_{\mathrm{diag}}^{(\mu)} \approx 0.440764$, whose congruence structure is invariant under $h \mapsto 2h$.
+    \item In Section~\ref{sec:obs}, we prove and document four exact parity-barrier obstructions—all formally verified in Lean~4 without \texttt{sorry}—covering uniqueness of $L(n)$ on $d < \sqrt{n}$, top-certificate bounds $2(V_C - Q_C) \le \omega(t)$, parity annihilation and Chen asymmetry for the joint cutoff $L(m^2 - 1)$, and the mod-$3$ obstruction for cyclic cubic $2$-torsion conductors on $6k - 1$.
+    \item In Section~\ref{sec:anom}, we resolve three auxiliary numerical phenomena: the even-degree twin-prime deficit in $\F_q[T]$ for $q \equiv 3 \pmod 4$ (Stickelberger discriminant parity), the finite-size Gram excess on $50$-rough integers, and the two-dimensional cutoff family $S_{\alpha,\beta}(x)$.
+\end{itemize}
+
+\section{Shifted Equilibrium on the Family $h = 1, \dots, 123$}\label{sec:family}
+
+\begin{proposition}[Double-Counting Identity and Determinant Decomposition; \texttt{EquilibrioFamilia.lean}]\label{prop:Sdelta}
+For every $\Delta \ge 1$ and $x \ge 1$,
+\[
+S_\Delta(x) = \sum_{n=1}^{x} L(n)\,L(n+\Delta) = \sum_{d=1}^{x}\sum_{e=1}^{x+\Delta} \lambda(d)\,\lambda(e)\,N_\Delta(x; d, e) = M_\Delta(x) + E_\Delta(x),
+\]
+where
+\[
+N_\Delta(x; d, e) = \#\bigl\{n \in (\max(d^2, e^2 - \Delta), x] : d \mid n \text{ and } e \mid n + \Delta\bigr\},
+\]
+$M_\Delta(x)$ is the congruence main term summing $\frac{\max(0, x - \max(d^2, e^2-\Delta))}{\operatorname{lcm}(d, e)}$ over pairs with $\gcd(d, e) \mid \Delta$, and $E_\Delta(x)$ is the Kloosterman-phase error term governed by Bettin--Chandee~\cite{BettinChandee2018}.
+\end{proposition}
+
+Proposition~\ref{prop:Sdelta} is formalized without \texttt{sorry} in \texttt{EquilibrioFamilia.lean} (\texttt{S\_delta\_por\_divisores}, \texttt{S\_delta\_determinante}, \texttt{S\_delta\_decomposicao}).
+
+\subsection{Numerical Verification Across $h = 1, \dots, 123$ up to $x = 10^7$}
+
+Direct computation up to $x = 10^7$ confirms the distribution of $L(n)$ on $[1, 10^7]$: $L(n) = 0$ on $78.09\%$ of integers ($7{,}809{,}108$), $L(n) = +1$ on $11.88\%$ ($1{,}187{,}638$, of which $664{,}579$ are primes), $L(n) = -2$ on $7.45\%$ ($744{,}722$), and other values on $2.59\%$ ($\max |L(n)| = 12$). The exact benchmarks $S_1(10^6) = -39$ and $S_1(10^7) = +754$ are reproduced identically. Table~\ref{tab:family} summarizes the uniform cancellation across all $123$ Polymath8b shifts.
+
+\begin{table}[h]
+\centering\small
+\caption{Uniform cancellation of $S_h(x)$ across $h = 1, \dots, 123$ up to $x = 10^7$.}
+\label{tab:family}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$x$ & $\sum_{h=1}^{123} P_h(x)$ & $\sum_{h=1}^{123} S_h(x)$ & $\frac{\sum S_h}{\sum P_h}$ & $\frac{\sum |S_h|}{\sum P_h}$ & $\operatorname{med}\frac{|S_h|}{\sqrt{x}}$ & $\max\frac{|S_h|}{\sqrt{x}}$ \\
+\midrule
+$10^6$ & $1{,}514{,}515$ & $-11{,}779$ & $-0.00778$ & $0.01645$ & $0.166$ & $0.814$ \\
+$10^7$ & $10{,}822{,}203$ & $-49{,}655$ & $-0.00459$ & $0.00738$ & $0.191$ & $0.663$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $x = 10^6$, evaluating the exact decomposition $S_h(10^6) = M_h(10^6) + E_h(10^6)$ across all $123$ shifts yields:
+\[
+\sum_{h=1}^{123} S_h(10^6) = -11{,}779.00, \qquad
+\sum_{h=1}^{123} M_h(10^6) = -11{,}765.53, \qquad
+\sum_{h=1}^{123} E_h(10^6) = -13.47.
+\]
+Hence $99.89\%$ of the negative global bias originates from the P\'olya-type main term $M_h$ ($99/123$ negative; $\operatorname{corr}(S_h, M_h) = +0.5430$), while the phase error $E_h$ is centered at zero (mean $-0.11$; $61$ negative vs.\ $62$ positive; $99.999\%$ cancellation relative to $\sum P_h(10^6)$).
+
+\section{The Diagonal $D(x) = \sum_{n \le x} L(n)^2$ and Spectral Constants}\label{sec:diag}
+
+We now give a complete, unconditional proof of the asymptotic behavior of the diagonal energy $D(x) = \sum_{n=1}^{x} L(n)^2$. Unlike $S_h(x)$ ($h \ge 1$), the diagonal requires neither Kloosterman sums nor Bettin--Chandee; the Prime Number Theorem for $\lambda$ suffices.
+
+\subsection{Preparatory Lemmas}
+
+Let $A(t) = \sum_{m \le t} \frac{\lambda(m)}{m}$ for $t \ge 1$.
+
+\begin{lemma}[PNT Decay of $A(t)$]\label{lem:At}
+There exists an absolute constant $c_0 > 0$ such that, unconditionally for all $t \ge 2$,
+\[
+A(t) = \sum_{m \le t} \frac{\lambda(m)}{m} = O\!\left(\exp\!\left(-c_0\sqrt{\ln t}\right)\right).
+\]
+Assuming the Riemann Hypothesis, $A(t) = O_\varepsilon(t^{-1/2 + \varepsilon})$. Moreover, $|A(t)| \le 2$ for every $t \ge 1$.
+\end{lemma}
+
+\begin{proof}
+Let $L_0(u) = \sum_{m \le u} \lambda(m)$. By the de la Vall\'ee Poussin zero-free region for $\zeta(s)$ and the Dirichlet series $\sum_{m=1}^\infty \lambda(m) m^{-s} = \zeta(2s)/\zeta(s)$, we have $L_0(u) = O(u\exp(-c_1\sqrt{\ln u}))$ for an absolute constant $c_1 > 0$. Since $\sum_{m=1}^\infty \lambda(m)/m = 0$, partial summation gives
+\[
+A(t) = -\sum_{m > t} \frac{\lambda(m)}{m} = \frac{L_0(t)}{t} - \int_t^\infty \frac{L_0(u)}{u^2}\,du = O\!\left(\exp\!\left(-c_0\sqrt{\ln t}\right)\right)
+\]
+for any $0 < c_0 < c_1$. Under RH, $L_0(u) = O_\varepsilon(u^{1/2+\varepsilon})$, yielding $A(t) = O_\varepsilon(t^{-1/2+\varepsilon})$. For the elementary bound, $\sum_{d \mid m} \lambda(d)$ equals $1$ if $m$ is a square and $0$ otherwise, so $\sum_{n \le t} \lambda(n)\lfloor t/n \rfloor = \lfloor \sqrt{t} \rfloor$; writing $\lfloor t/n \rfloor = t/n - \{t/n\}$ gives
+\[
+t\,A(t) = \lfloor \sqrt{t} \rfloor + \sum_{n \le t} \lambda(n)\{t/n\}, \qquad\text{hence}\qquad |A(t)| \le \frac{\sqrt{t} + t}{t} \le 2.
+\]
+\end{proof}
+
+\begin{lemma}[Exact Partial Summation Identity; \texttt{identidade\_integral\_A2} in \texttt{Diagonal.lean}]\label{lem:partial}
+For every integer $N \ge 1$,
+\begin{equation}\label{eq:partial_A2}
+\sum_{k=1}^{N} A(k)^2 \ln\!\left(\frac{k+1}{k}\right)
+= A(N)^2 \ln(N+1) - \sum_{u=1}^{N}\sum_{v=1}^{N} \frac{\lambda(u)\lambda(v)}{uv}\ln\max(u, v).
+\end{equation}
+In particular, $\sum_{k=1}^{N} A(k)^2 \ln((k+1)/k) \ge \ln 2$ for every $N \ge 1$.
+\end{lemma}
+
+\begin{proof}
+Write $f(m) = \lambda(m)/m$, so $A(k) = \sum_{m=1}^{k} f(m)$. Expanding $A(k)^2 = \sum_{u=1}^{k}\sum_{v=1}^{k} f(u)f(v)$ and exchanging the order of summation on the left-hand side of~\eqref{eq:partial_A2}:
+\begin{align*}
+\sum_{k=1}^{N} A(k)^2 \ln\!\left(\frac{k+1}{k}\right)
+&= \sum_{u=1}^{N}\sum_{v=1}^{N} f(u)f(v) \sum_{k=\max(u,v)}^{N} \bigl(\ln(k+1) - \ln k\bigr) \\
+&= \sum_{u=1}^{N}\sum_{v=1}^{N} f(u)f(v) \bigl(\ln(N+1) - \ln\max(u, v)\bigr) \\
+&= A(N)^2 \ln(N+1) - \sum_{u=1}^{N}\sum_{v=1}^{N} f(u)f(v)\ln\max(u, v).
+\end{align*}
+Because every summand on the left-hand side is non-negative and the $k = 1$ term equals $A(1)^2 \ln 2 = \ln 2$, the lower bound follows immediately (\texttt{cota\_inferior\_constante} in \texttt{Diagonal.lean}).
+\end{proof}
+
+\subsection{Main Diagonal Theorem}
+
+\begin{theorem}[Unconditional Asymptotic of the Diagonal $D(x)$]\label{thm:diag}
+There exists an absolute constant $c > 0$ such that, unconditionally for all $x \ge 2$,
+\begin{equation}\label{eq:D_asymp}
+D(x) = \sum_{n=1}^{x} L(n)^2 = C_{\mathrm{diag}}^{(\lambda)}\,x + O\!\left(x \exp\!\left(-c\sqrt{\ln x}\right)\right).
+\end{equation}
+Moreover, for every fixed $0 < \alpha < 1/2$, the sub-square-root truncated operator $L_{\le x^\alpha}(n) = \sum_{d \mid n,\, d \le x^\alpha} \lambda(d)$ satisfies
+\begin{equation}\label{eq:D_trunc}
+\sum_{n=1}^{x} L_{\le x^\alpha}(n)^2 = C_{\mathrm{diag}}^{(\lambda)}\,x + O_\alpha\!\left(x \exp\!\left(-c\sqrt{\ln x}\right)\right).
+\end{equation}
+Here
+\begin{equation}\label{eq:Cdiag}
+C_{\mathrm{diag}}^{(\lambda)} = -\sum_{\substack{a,b \ge 1 \\ \gcd(a,b)=1}} \frac{\lambda(a)\lambda(b)}{ab}\ln\max(a,b)
+= \frac{6}{\pi^2}\int_1^\infty \frac{A(t)^2}{t}\,dt
+= \frac{3}{\pi^3}\int_{-\infty}^{\infty}\left|\frac{\zeta(2+2it)}{it\,\zeta(1+it)}\right|^2 dt.
+\end{equation}
+Moreover, $C_{\mathrm{diag}}^{(\lambda)} \ge \frac{6}{\pi^2}\ln 2 \approx 0.42138 > 0$, and numerically $C_{\mathrm{diag}}^{(\lambda)} = 0.574121876\ldots$ (Table~\ref{tab:diag}).
+\end{theorem}
+
+\begin{proof}
+\textbf{Step 1 (Exact parametrization; \texttt{D\_por\_divisores} in \texttt{Diagonal.lean}).}
+Expanding $L(n)^2$ and exchanging the order of summation,
+\[
+D(x) = \sum_{1 \le d, e < \sqrt{x}} \lambda(d)\lambda(e)\,\#\bigl\{n \in (\max(d^2, e^2), x] : \operatorname{lcm}(d, e) \mid n\bigr\}.
+\]
+Write $g = \gcd(d, e)$, $d = ga$, $e = gb$ with $\gcd(a, b) = 1$, so that $\lambda(d)\lambda(e) = \lambda(g)^2\lambda(a)\lambda(b) = \lambda(a)\lambda(b)$, $\operatorname{lcm}(d, e) = gab$ and $n = gabm$. With $M = \max(a,b)$ and $m_0 = \min(a,b)$, the condition $\max(d^2, e^2) < n \le x$ reads $(M/m_0)\,g < m \le x/(gab)$. Hence
+\[
+D(x) = \sum_{\substack{a, b \ge 1 \\ \gcd(a,b)=1}} \lambda(a)\lambda(b)\,N_{a,b}(x), \qquad
+N_{a,b}(x) := \#\Bigl\{(g, m) \in \N^2 : \tfrac{M}{m_0}\,g < m \le \tfrac{x}{abg}\Bigr\},
+\]
+and only $g < \sqrt{x}/M$ contributes. Fix $Y = x^{1/4}$ and split $D(x) = D_{\mathrm{main}}(x) + D_{\mathrm{tail}}(x)$ according to $M \le Y$ or $M > Y$.
+
+\medskip\noindent\textbf{Step 2 (Main region $M \le Y$).}
+With $U = \sqrt{x}/M$, the estimates $\sum_{g < U} 1/g = \ln U + \gamma + O(1/U)$ and $\sum_{g < U} g = U^2/2 + O(U)$ give
+\[
+N_{a,b}(x) = \sum_{g < U}\Bigl(\frac{x}{abg} - \frac{M}{m_0}\,g + O(1)\Bigr)
+= \frac{x}{ab}\Bigl(\ln\frac{\sqrt{x}}{M} + \gamma - \frac{1}{2}\Bigr) + O\Bigl(\frac{\sqrt{x}}{m_0}\Bigr),
+\]
+because $(M/m_0)U^2 = x/(ab)$ and $(x/(ab))/U = \sqrt{x}/m_0$. Summing the error over $1 \le m_0 \le M \le Y$ gives $O(\sqrt{x}\,Y\ln Y) = O(x^{3/4}\ln x)$. Therefore
+\[
+D_{\mathrm{main}}(x) = x\Bigl(\ln\sqrt{x} + \gamma - \frac{1}{2}\Bigr) S_0(Y) + x\,C(Y) + O(x^{3/4}\ln x),
+\]
+where
+\[
+S_0(Y) = \sum_{\substack{a, b \le Y \\ \gcd(a,b)=1}} \frac{\lambda(a)\lambda(b)}{ab}, \qquad
+C(Y) = -\sum_{\substack{a, b \le Y \\ \gcd(a,b)=1}} \frac{\lambda(a)\lambda(b)}{ab}\ln\max(a, b).
+\]
+By M\"obius inversion $\mathbf{1}_{\gcd(a,b)=1} = \sum_{r \mid (a,b)} \mu(r)$ with $a = ra'$, $b = rb'$ and $\lambda(ra')\lambda(rb') = \lambda(a')\lambda(b')$,
+\[
+S_0(Y) = \sum_{r \le Y} \frac{\mu(r)}{r^2}\,A(Y/r)^2 .
+\]
+For $r \le Y^{1/2}$, Lemma~\ref{lem:At} gives $A(Y/r) \ll \exp(-c_0\sqrt{\ln Y^{1/2}})$; for $r > Y^{1/2}$, we use $|A| \le 2$ and $\sum_{r > Y^{1/2}} r^{-2} \ll Y^{-1/2}$. Hence $S_0(Y) \ll \exp(-c_1\sqrt{\ln x})$, and the first term is $O(x\exp(-c_2\sqrt{\ln x}))$.
+For $C(Y)$, the same substitution gives $\ln\max(ra', rb') = \ln r + \ln\max(a', b')$, and Lemma~\ref{lem:partial} with $N_r = \lfloor Y/r \rfloor$ gives exactly
+\[
+-\sum_{u, v \le N_r} \frac{\lambda(u)\lambda(v)}{uv}\ln\max(u, v) = \int_1^{N_r + 1} \frac{A(t)^2}{t}\,dt - A(N_r)^2\ln(N_r + 1),
+\]
+so that
+\[
+C(Y) = \sum_{r \le Y} \frac{\mu(r)}{r^2}\Bigl(\int_1^{N_r+1} \frac{A(t)^2}{t}\,dt - A(N_r)^2\ln(N_r + 1) - A(N_r)^2\ln r\Bigr).
+\]
+Splitting again at $r = Y^{1/2}$ (Lemma~\ref{lem:At} for $r \le Y^{1/2}$; $|A| \le 2$ and $\int_1^\infty A(t)^2\,dt/t < \infty$ for $r > Y^{1/2}$), and using $\int_T^\infty A(t)^2\,dt/t \ll \exp(-c_0\sqrt{\ln T})$ and $\sum_{r \le Y} \mu(r)/r^2 = 6/\pi^2 + O(1/Y)$, we obtain $C(Y) = C_{\mathrm{diag}}^{(\lambda)} + O(\exp(-c_3\sqrt{\ln x}))$.
+
+\medskip\noindent\textbf{Step 3 (Tail $M > Y$: summing $\lambda(b)$ first).}
+Since $a = b$ only for $(a, b) = (1, 1)$,
+\[
+D_{\mathrm{tail}}(x) = 2\sum_{\substack{1 \le a < b,\; b > Y \\ \gcd(a,b)=1}} \lambda(a)\lambda(b)\,N_{a,b}(x).
+\]
+Exchanging the order of summation so that $(g, m)$ comes first, and inserting $\mathbf{1}_{\gcd(a,b)=1} = \sum_{r \mid (a,b)} \mu(r)$ with $a = ra'$, $b = rb'$,
+\[
+D_{\mathrm{tail}}(x) = 2\sum_{gm \le x}\;\sum_{r \le \sqrt{x/(gm)}} \mu(r) \sum_{a' \le \sqrt{x/(gmr^2)}} \lambda(a') \sum_{B_1 < b' \le B_2} \lambda(b'),
+\]
+where, for fixed $(g, m, r, a')$, the conditions $a' < b'$, $rb' > Y$, $r^2a'b' \le x/(gm)$ and $b'/a' < m/g$ confine $b'$ to a single interval $(B_1, B_2]$ with $B_1 = \max(a', Y/r)$ and $B_2 \le x/(gmr^2a')$. Let $R = Y^{1/2} = x^{1/8}$.
+\begin{itemize}
+    \item For $r > R$, the trivial bound $|\sum_{B_1 < b' \le B_2} \lambda(b')| \le B_2 \le x/(gmr^2a')$ gives a total contribution $\ll \sum_{gm \le x}\sum_{r > R}\sum_{a' \le x} \frac{x}{gmr^2a'} \ll x(\ln x)^3/R = x^{7/8}(\ln x)^3$.
+    \item For $r \le R$, whenever the interval is non-empty we have $B_2 > B_1 \ge Y/r \ge x^{1/8}$. With $L_0(t) = \sum_{n \le t}\lambda(n) \ll t\exp(-c_1\sqrt{\ln t})$ and $t \mapsto t\exp(-c_1\sqrt{\ln t})$ increasing for large $t$,
+    \[
+    \Bigl|\sum_{B_1 < b' \le B_2} \lambda(b')\Bigr| \le |L_0(B_2)| + |L_0(B_1)| \ll B_2\exp\bigl(-c_1\sqrt{\ln x^{1/8}}\bigr) \le \frac{x}{gmr^2a'}\exp\bigl(-c_4\sqrt{\ln x}\bigr),
+    \]
+    and summing as before gives $O(x(\ln x)^3\exp(-c_4\sqrt{\ln x})) = O(x\exp(-c_5\sqrt{\ln x}))$.
+\end{itemize}
+No fractional parts occur: for fixed $(g, m, r, a')$ the count over $b'$ is exact. Combining Steps~2 and~3 proves~\eqref{eq:D_asymp}.
+
+\medskip\noindent\textbf{Step 4 (Mellin--Plancherel representation).}
+For $\operatorname{Re}(s) > 0$, the Mellin transform of $A(t)$ is
+\[
+\mathcal{M}[A](s) = \int_1^\infty A(t)\,t^{-s-1}\,dt = \frac{1}{s}\sum_{m=1}^\infty \frac{\lambda(m)}{m^{s+1}} = \frac{\zeta(2s+2)}{s\,\zeta(s+1)}.
+\]
+By Lemma~\ref{lem:At}, $A(t) \in L^2([1, \infty), dt/t)$ and the Mellin transform extends continuously to the imaginary axis $s = it$ (using the zero-free region of $\zeta(1 + it)$ and the removal of the apparent pole at $s = 0$ by $\zeta(1+s)^{-1} \sim s$). By Plancherel's theorem on the multiplicative group $(\R_+, dt/t)$,
+\[
+\int_1^\infty \frac{A(t)^2}{t}\,dt = \frac{1}{2\pi}\int_{-\infty}^{\infty} \left|\frac{\zeta(2+2it)}{it\,\zeta(1+it)}\right|^2 dt,
+\]
+which multiplied by $6/\pi^2$ gives~\eqref{eq:Cdiag}. (Numerically, the right-hand side of~\eqref{eq:Cdiag} evaluates to $0.57413$ with $|t| \le 300$ and an estimated tail, consistent with $0.574121876$.) Since $A$ is constant on each $[k, k+1)$, $\int_1^\infty A(t)^2\,dt/t = \sum_{k \ge 1} A(k)^2\ln\frac{k+1}{k} \ge \ln 2$ by Lemma~\ref{lem:partial}, which gives $C_{\mathrm{diag}}^{(\lambda)} \ge \frac{6}{\pi^2}\ln 2$.
+
+\medskip\noindent\textbf{Step 5 (Sub-square-root truncation $L_{\le x^\alpha}$).}
+Write $z = x^\alpha$. Expanding as in Step~1,
+\[
+\sum_{n \le x} L_{\le z}(n)^2 = \sum_{\gcd(a,b)=1} \lambda(a)\lambda(b)\,N'_{a,b}(x), \qquad
+N'_{a,b}(x) = \#\{(g, m) : g \le z/M,\; gabm \le x\}.
+\]
+The argument of Steps~2 and~3 applies with the boundary condition $m > (M/m_0)g$ replaced by $g \le z/M$, and with $Y = z^{1/2}$, $R = z^{1/4}$. In the main region $M \le Y$,
+\[
+N'_{a,b}(x) = \frac{x}{ab}\Bigl(\ln\frac{z}{M} + \gamma\Bigr) + O\Bigl(\frac{x}{ab}\cdot\frac{M}{z} + \frac{z}{M}\Bigr),
+\]
+and the error summed over $M \le Y$ is $O((x/z)\,Y\ln Y + zY) = O(x^{1 - \alpha/2}\ln x)$ because $\alpha < 1/2$; the main terms give $x(\ln z + \gamma)S_0(Y) + x\,C(Y)$ exactly as in Step~2. In the tail, for fixed $(g, m, r, a')$ the conditions $a' < b'$, $rb' \le z/g$, $rb' > Y$ and $r^2a'b' \le x/(gm)$ again define a single interval for $b'$ with $B_1 \ge Y/r \ge z^{1/4}$ when $r \le R$, and the two estimates of Step~3 apply verbatim. This proves~\eqref{eq:D_trunc}, with $c$ depending on $\alpha$.
+\end{proof}
+
+\begin{remark}[The Decomposition $D = D_M + D_{\mathrm{frac}}$ and the Medium-Divisor Tail]\label{rem:Dfrac}
+Replacing the floor functions in \texttt{D\_por\_divisores} by their arguments defines the continuous approximation $D_M(x)$, and $D_{\mathrm{frac}}(x) = D(x) - D_M(x)$. The proof of Theorem~\ref{thm:diag} does not use this decomposition: it never estimates fractional parts. For the full square-root cutoff the number of pairs $(d, e)$ is $O(x)$, so the trivial bound on $D_{\mathrm{frac}}(x)$ is $O(x)$. Decomposing $L(n) = L_{\le Y_0}(n) + L_{> Y_0}(n)$ at $Y_0 = x^{1/5}$ reveals a notable cancellation: individually, $\frac{1}{x}\sum_{n \le x} L_{> Y_0}(n)^2$ remains of order $1$ ($0.8696, 0.9444, 1.0129$ at $x = 10^4, 10^5, 10^6$), balanced by the cross term $\frac{2}{x}\sum_{n \le x} L_{\le Y_0}(n) L_{> Y_0}(n)$ ($-0.8456, -0.9204, -1.0083$), so their sum decays to $+0.0046$ at $x = 10^6$, and directly $D_{\mathrm{frac}}(10^6)/10^6 = -0.000300$ (Table~\ref{tab:diag}). By Theorem~\ref{thm:diag} and~\eqref{eq:D_trunc}, the sum of these two pieces is indeed $o(x)$. Whether $D_M(x) = C_{\mathrm{diag}}^{(\lambda)} x + o(x)$ holds separately (equivalently $D_{\mathrm{frac}}(x) = o(x)$) is not decided here; the first version of this paper claimed it, with an error estimate that does not follow.
+\end{remark}
+
+\begin{table}[h]
+\centering\small
+\caption{Convergence of $D(x)/x$ to $C_{\mathrm{diag}}^{(\lambda)} = 0.574121876$ and exact decomposition $D(x) = D_M(x) + D_{\mathrm{frac}}(x)$. Rows $10^8$--$10^{12}$: exact segmented sieve.}
+\label{tab:diag}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$x$ & $D(x)$ & $D(x)/x$ & $D_M(x)/x$ & $D_{\mathrm{frac}}(x)/x$ & $|D(x)/x - C_{\mathrm{diag}}^{(\lambda)}|$ \\
+\midrule
+$10^4$ & $5{,}742$ & $0.574200$ & $0.573645$ & $+0.000555$ & $7.8 \times 10^{-5}$ \\
+$10^5$ & $57{,}439$ & $0.574390$ & $0.574291$ & $+0.000099$ & $2.7 \times 10^{-4}$ \\
+$10^6$ & $573{,}745$ & $0.573745$ & $0.574045$ & $-0.000300$ & $3.8 \times 10^{-4}$ \\
+$5 \times 10^6$ & $2{,}871{,}109$ & $0.574222$ & --- & --- & $1.0 \times 10^{-4}$ \\
+$10^7$ & $5{,}740{,}285$ & $0.574029$ & --- & --- & $9.3 \times 10^{-5}$ \\
+$10^8$ & $57{,}407{,}206$ & $0.574072$ & --- & --- & $5.0 \times 10^{-5}$ \\
+$10^9$ & $574{,}121{,}782$ & $0.574122$ & --- & --- & $9.4 \times 10^{-8}$ \\
+$10^{10}$ & $5{,}741{,}265{,}410$ & $0.574127$ & --- & --- & $4.7 \times 10^{-6}$ \\
+$10^{11}$ & $57{,}412{,}295{,}421$ & $0.574123$ & --- & --- & $1.1 \times 10^{-6}$ \\
+$10^{12}$ & $574{,}121{,}944{,}751$ & $0.574122$ & --- & --- & $6.9 \times 10^{-8}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The constant $0.574121876$ is $(6/\pi^2)\sum_{j < N} A(j)^2\ln\frac{j+1}{j}$ at $N = 10^8$ ($0.5741218724$) plus an estimated tail of $3.5\times 10^{-9}$; the value $0.57412172$ of the first version of this paper was $1.6 \times 10^{-7}$ too small. Over $10^4 \le x \le 10^{12}$ (ten points per decade), the normalized error $(D(x) - C_{\mathrm{diag}}^{(\lambda)} x)/\sqrt{x}$ stays in $[-0.81, 0.81]$.
+
+\begin{corollary}[Asymptotic $L^2$-Orthogonality, conditional]
+Assume $S_h(x) = o(x)$ for every fixed $h \ge 1$ (verified numerically for $h \le 123$ up to $x = 10^7$ in Section~\ref{sec:family}, but not proved). Then, by Theorem~\ref{thm:diag}, the normalized Gram matrix $G_{ij}(x) = \frac{1}{x}\sum_{n=1}^{x} L(n+2i)\,L(n+2j)$ satisfies $G(x) \to C_{\mathrm{diag}}^{(\lambda)} I$ as $x \to \infty$. In particular, the shifts $\{L(n+2h)\}_{h \ge 0}$ form an asymptotically orthogonal white-noise system in $L^2([1, x])$.
+\end{corollary}
+
+\subsection{The M\"obius Analogue and Doubling Invariance}
+
+Replacing $\lambda$ by $\mu$ in $L^{(\mu)}(v) = \sum_{d \mid v,\, d^2 \le v} \mu(d)$, writing $d = ga, e = gb$ with $\gcd(a, b) = 1$ forces $a, b, g$ to be squarefree and $g$ coprime to $ab$ (since $\mu(ga)\mu(gb) \neq 0 \iff \mu^2(a) = \mu^2(b) = \mu^2(g) = 1$ and $\gcd(g, ab) = 1$). The sum over squarefree $g$ coprime to $ab$ has Euler-product density
+\[
+\rho(ab) = \prod_{p \nmid ab}\left(1 - \frac{1}{p^2}\right) \cdot \prod_{p \mid ab}\left(1 - \frac{1}{p}\right)
+= \frac{6}{\pi^2}\frac{ab}{\psi(a)\psi(b)},
+\]
+where $\psi(k) = k \prod_{p \mid k}(1 + 1/p)$ is the Dedekind psi function.
+
+\begin{theorem}[Unconditional Full Square-Root Asymptotic for $D^{(\mu)}(x)$]\label{thm:diag_mu}
+Let $D_\diamond^{(\mu)}(x) := \sum_{1 \le n \le x} L_\diamond^{(\mu)}(n)^2$ for $\diamond \in \{<, \le\}$. For every $x \ge 1$, the two conventions differ by the exact identity $D_<^{(\mu)}(x) - D_\le^{(\mu)}(x) = \sum_{t \le \sqrt{x}}\mu^2(t) - 2$, which is $O(\sqrt{x})$. Moreover, there exists an absolute constant $c > 0$ such that, unconditionally for all $x \ge 2$,
+\begin{equation}\label{eq:Dmu_asymp}
+D_\diamond^{(\mu)}(x) = C_{\mathrm{diag}}^{(\mu)}\,x + O\!\left(x \exp\!\left(-c\sqrt{\ln x}\right)\right),
+\end{equation}
+where the constant is given by the square-box limit and absolutely convergent integral
+\begin{equation}\label{eq:Cmu_def}
+C_{\mathrm{diag}}^{(\mu)}
+= -\frac{6}{\pi^2}\lim_{Y\to\infty}\sum_{\substack{a,b \le Y \\ \gcd(a,b)=1}} \frac{\mu(a)\mu(b)}{\psi(a)\psi(b)}\ln\max(a,b)
+= \frac{6}{\pi^2}\int_1^\infty \frac{S(t)}{t}\,dt \approx 0.440729,
+\end{equation}
+with $S(t) := \sum_{a,b \le t,\,\gcd(a,b)=1}\frac{\mu(a)\mu(b)}{\psi(a)\psi(b)} = \sum_{r \le t}\frac{\mu(r)}{\psi(r)^2}B_r(t/r)^2$ and $B_r(u) := \sum_{m \le u,\,(m,r)=1}\frac{\mu(m)}{\psi(m)}$.
+\end{theorem}
+
+\begin{proof}
+For the boundary difference, only squares $n = t^2$ change; every squarefree divisor of $t^2$ divides $t$, so $L_\le^{(\mu)}(t^2) = \sum_{d \mid t}\mu(d) = \mathbf{1}_{t=1}$ and $L_<^{(\mu)}(t^2) = \mathbf{1}_{t=1} - \mu(t)$, yielding $D_<^{(\mu)}(x) - D_\le^{(\mu)}(x) = \sum_{t \le \sqrt{x}}\mu^2(t) - 2$ for $x \ge 1$.
+For the asymptotic of $D_<^{(\mu)}(x)$, as in Theorem~\ref{thm:diag}, write $g = \gcd(d, e)$, $d = ga$, $e = gb$ with $\gcd(a, b) = 1$, $M = \max(a, b)$, $m_0 = \min(a, b)$, and split $D_<^{(\mu)}(x) = D^{(\mu)}_{\mathrm{main}}(x) + D^{(\mu)}_{\mathrm{tail}}(x)$ at $Y = x^{1/4}$.
+\begin{itemize}
+    \item \emph{Main region ($M \le Y$):} For $K = ab$ (squarefree) and $U = \sqrt{x}/M \ge x^{1/4}$, counting squarefree $g < U$ coprime to $K$ gives $\#\{g \le t : \mu^2(g)=1,\, \gcd(g, K)=1\} = \rho(K)\,t + O(\tau(K)\sqrt{t})$. Partial summation yields $\sum_{g < U,\, (g,K)=1} \mu^2(g)/g = \rho(K)(\ln U + \gamma_K) + O(\tau(K)U^{-1/2})$ and $\sum_{g < U,\, (g,K)=1} \mu^2(g)\,g = \rho(K)U^2/2 + O(\tau(K)U^{3/2})$, where $\gamma_K = \gamma - 2\zeta'(2)/\zeta(2) + \sum_{p \mid K}\frac{\ln p}{p+1}$. Summing the error over $1 \le m_0 \le M \le Y$ gives $O(x^{3/4}\sum_{M \le Y}\tau(M)M^{-1/2}\sum_{m_0 \le M}\tau(m_0)/m_0) = O(x^{7/8}(\ln x)^3)$.
+
+    To control $B_r(t)$ uniformly in $r$, factor its Dirichlet series as $\sum_{(m,r)=1}\mu(m)\psi(m)^{-1}m^{-s} = \zeta(1+s)^{-1} H_r(s)$, where the multiplicative coefficients of $H_r(s)$ at prime powers $p^k$ ($k \ge 1$) are $h_r(p^k) = p^{-k}/(p+1)$ for $p \nmid r$ and $h_r(p^k) = p^{-k}$ for $p \mid r$. These are nonnegative, with $\sum_{d \ge 1} h_r(d) \ll \prod_{p \mid r}(1 - 1/p)^{-1} = r/\varphi(r)$ and $\sum_{d \ge 1} h_r(d)\sqrt{d} \ll \prod_{p \mid r}(1 - p^{-1/2})^{-1} \ll_\eta (2r)^\eta$ for every $\eta > 0$. Writing $B_r(t) = \sum_{d \le t} h_r(d) \sum_{v \le t/d}\mu(v)/v$ and splitting at $d = \sqrt{t}$---applying the Prime Number Theorem to $\sum_{v \le t/d}\mu(v)/v$ for $d \le \sqrt{t}$, and Rankin's bound $\sum_{d > \sqrt{t}} h_r(d) \le t^{-1/4}\sum h_r(d)\sqrt{d}$ together with $|\sum_{v \le t/d}\mu(v)/v| \ll \ln(2t)$ for $d > \sqrt{t}$---yields $B_r(t) \ll \exp(-c_0\sqrt{\ln t})$ uniformly for $r \le \sqrt{Y}$ and $t = Y/r \ge \sqrt{Y}$ (taking $\eta = 1/8$).
+
+    Now remove $\gcd(a,b)=1$ by M\"obius inversion ($a = ru$, $b = rv$; nonzero terms have $\mu^2(r)=1$ and $(u,r)=(v,r)=1$, so $\psi(ru)=\psi(r)\psi(u)$), giving $S(y) = \sum_{r \le y}\frac{\mu(r)}{\psi(r)^2}B_r(y/r)^2$. Splitting at $r = \sqrt{y}$ (using the uniform bound on $B_r$ for $r \le \sqrt{y}$ and $|B_r(u)| \ll \ln(2u)$ with $\sum_{r > \sqrt{y}}\psi(r)^{-2} \ll y^{-1/2}$ for $r > \sqrt{y}$) gives $S(y) \ll \exp(-c_1\sqrt{\ln y})$. Thus the $(\ln\sqrt{x} + \gamma - 2\zeta'(2)/\zeta(2) - \frac{1}{2})S(Y)$ terms are $O(\exp(-c_2\sqrt{\ln x}))$. Splitting $\sum_{p \mid ab}\frac{\ln p}{p+1} = \sum_{p \mid a}\frac{\ln p}{p+1} + \sum_{p \mid b}\frac{\ln p}{p+1}$ before M\"obius inversion leaves one unweighted factor $B_r(Y/r)$ in each summand (and a convergent prime sum $\sum_p \frac{\ln p}{(p+1)^2}$), so the $\gamma_{ab}$ contribution is likewise $O(\exp(-c_2\sqrt{\ln x}))$. Finally, partial summation on the step function $S(t)$ gives identically
+    \begin{align*}
+    -\sum_{\substack{a,b \le Y \\ \gcd(a,b)=1}}\frac{\mu(a)\mu(b)}{\psi(a)\psi(b)}\ln\max(a,b)
+    &= \int_1^Y \frac{S(t)}{t}\,dt - S(Y)\ln Y \\
+    &= \int_1^\infty \frac{S(t)}{t}\,dt + O\!\left(\exp\!\left(-c_2\sqrt{\ln x}\right)\right),
+    \end{align*}
+    yielding $D^{(\mu)}_{\mathrm{main}}(x) = C_{\mathrm{diag}}^{(\mu)}\,x + O(x\exp(-c_2\sqrt{\ln x}))$.
+    \item \emph{Tail ($M > Y$):} Exchanging summation to put $(g, m)$ first ($\mu^2(g)=1$, $gm \le x$) and inserting $\mathbf{1}_{\gcd(a,b)=1} = \sum_{r \mid (a,b)} \mu(r)$ with $a = ra'$, $b = rb'$ imposes $\gcd(b', K) = 1$ on $b' \in (B_1, B_2]$, where $K := gr \le x$ is squarefree. Using the exact Dirichlet convolution identity
+    \[
+    \mu(b')\,\mathbf{1}_{\gcd(b', K)=1} = \sum_{\substack{uv = b' \\ p \mid u \Rightarrow p \mid K}} \mu(v)
+    \]
+    (verified directly on prime powers: for $p \mid K$, $\sum_{j=0}^k \mu(p^j) = 1 - 1 = 0$), we obtain
+    \[
+    \sum_{\substack{B_1 < b' \le B_2 \\ \gcd(b', K)=1}} \mu(b') = \sum_{\substack{u \le B_2 \\ p \mid u \Rightarrow p \mid K}} \sum_{B_1/u < v \le B_2/u} \mu(v).
+    \]
+    For $r > R := x^{1/8}$, the trivial bound $B_2 \le x/(gmr^2a')$ gives $O(x^{7/8}(\ln x)^3)$. For $r \le R$, we have $B_2 > B_1 \ge Y/r \ge x^{1/8}$; splitting $u$ at $U_0 := x^{1/16}$:
+    (i) for $u \le U_0$, $B_2/u > B_1/u \ge x^{1/16}$, so PNT for $\mu$ bounds the inner sum by $O((B_2/u)\exp(-c_3\sqrt{\ln x}))$, and $\sum_{p \mid u \Rightarrow p \mid K} 1/u = K/\varphi(K) \ll \ln\ln(3x)$;
+    (ii) for $u > U_0$, since $0 \le B_1 < B_2$ and $u \le B_2$, the inner sum has absolute value at most $\lfloor B_2/u \rfloor \le B_2/u$, and Rankin's trick with $\eta = 1/2$ gives
+    \[
+    \sum_{\substack{u > U_0 \\ p \mid u \Rightarrow p \mid K}} \frac{1}{u}
+    \le U_0^{-1/2}\prod_{p \mid K}\!\left(1 - p^{-1/2}\right)^{-1}
+    \le x^{-1/32}\exp\!\left(O\!\left(\frac{\sqrt{\ln x}}{\ln\ln x}\right)\right)
+    \ll x^{-1/40},
+    \]
+    uniformly for all $K \le x$. Summing over $gm \le x$, $r \le R$, and $a' \le x$ yields $D^{(\mu)}_{\mathrm{tail}}(x) = O(x\exp(-c\sqrt{\ln x}))$.
+\end{itemize}
+\end{proof}
+
+Evaluating the integral~\eqref{eq:Cmu_def} up to $N = 10^5$ (\texttt{verifica\_Dmu\_e\_F1R.py}) yields $\frac{6}{\pi^2}\int_1^{10^5} S(t)\,dt/t = 0.44072908$ with $|S(10^5)| < 10^{-6}$ (giving $C_{\mathrm{diag}}^{(\mu)} \approx 0.440729$; by contrast, the raw square box up to $N = 2\,500$ gives $0.440446$ because of the oscillating boundary term $-S(N)\ln N$). Exact evaluation of $D^{(\mu)}(x)$ at $x = 10^7$ gives $D_\le^{(\mu)}(10^7)/10^7 = 0.4407643$ and $D_<^{(\mu)}(10^7)/10^7 = 0.4409567$ (with exact difference $1\,924 = \sum_{t \le \sqrt{10^7}}\mu^2(t) - 2$), consistent with $C_{\mathrm{diag}}^{(\mu)} \approx 0.440729$ within the finite-size fluctuation $O(x^{-1/2})$.
+Furthermore, because $\mu(4n) = 0$ (\texttt{moebius\_mul\_four}) and for odd $d, e$ one has $\gcd(d, e) \mid 2h \iff \gcd(d, e) \mid h$ (\texttt{gcd\_mul\_two\_iff\_of\_odd} in \texttt{Invariancias.lean}), the set of pairs $(d, e)$ contributing to the congruence main term, together with the condition $\gcd(d, e) \mid \Delta$, is the same for the shifts $\Delta = 2h$ and $\Delta = 4h$ ($h$ odd). Hence $M_{2h}^{(\mu)}$ and $M_h^{(\mu)}$ differ only through the lower boundary $\max(d^2, e^2 - \Delta)$ of Proposition~\ref{prop:Sdelta}, and their coefficients of $x$ coincide.
+
+\section{Formally Verified Parity-Barrier Obstructions}\label{sec:obs}
+
+All four results in this section are completely proved in Lean~4 (Mathlib v4.32.2) with exit code $0$, zero warnings, zero \texttt{sorry}, and only the standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\begin{theorem}[Uniqueness of $L(n)$ on $d < \sqrt{n}$; \texttt{Obstrucoes.lean}]\label{thm:uniq}
+Let $w : \R \to \R$ and define $L_w(n) = \sum_{d \mid n,\, d^2 < n} \lambda(d)\,w\!\left(\frac{\ln d}{\ln n}\right)$. For every semiprime $n = pq$ with primes $p < q$, the only divisors below $\sqrt{n}$ are $1$ and $p$, so
+\[
+L_w(pq) = w(0) - w\!\left(\frac{\ln p}{\ln(pq)}\right).
+\]
+Consequently, if $L_w(pq) = 0$ for all semiprimes $pq$ ($p < q$), then $w(\alpha) = w(0)$ on the dense set $\{\ln p / \ln(pq) : p < q \text{ prime}\} \subset (0, 1/2)$.
+\end{theorem}
+
+Thus, among weights $w$ continuous on $[0, 1/2]$, $L(n)$ is (up to scaling) the unique weighted divisor functional on $d < \sqrt{n}$ that annihilates all semiprimes. Without continuity, $w$ is constrained only on the set $\{\ln p/\ln(pq)\}$ and may differ elsewhere (for instance at the ratios $\ln d/\ln n$ with $d$ composite).
+
+\begin{theorem}[Top-Certificate Inequality; \texttt{Obstrucoes.lean}]\label{thm:cert}
+A column $(n, n+2)$ belongs to the sifted top set $Sc(N)$ if $n \equiv 5 \pmod 6$ and both $n$ and $n+2$ lie in $(\sqrt{N}, N]$ with every prime factor larger than $N^{1/3}$ (so each side is a prime or a semiprime). Let $C$ be a finite set of columns in $Sc(N)$ ($N \ge 4$) containing $V_C$ twin-prime columns (\texttt{PP}) and $Q_C$ double-semiprime columns (\texttt{EE}). If $\prod_{n \in C} n(n+2) = t\,s^2$ with $t$ squarefree, then
+\[
+2(V_C - Q_C) \le \omega(t).
+\]
+In particular, if $t$ is prime then $V_C \le Q_C$, and if $t$ is prime with $t \equiv 1 \pmod 3$ then $Q_C \ge 1$.
+\end{theorem}
+
+\begin{theorem}[Parity Annihilation and Chen Asymmetry for $L(m^2 - 1)$; \texttt{CorteConjunto.lean}]\label{thm:joint}
+For every integer $m \ge 2$, $m^2 - 1$ is never a perfect square (\texttt{nao\_quadrado\_m2\_sub\_1}). Moreover, for every non-square $N \ge 2$ with $\lambda(N) = 1$, the involution $d \mapsto N/d$ pairs divisors below and above $\sqrt{N}$ with identical Liouville sign, forcing
+\[
+L(N) = \sum_{\substack{d \mid N \\ d^2 < N}} \lambda(d) = \frac{1}{2}\sum_{d \mid N} \lambda(d) = 0.
+\]
+Consequently, for the joint cutoff $L(m^2 - 1)$ on pairs $(m-1, m+1)$:
+\begin{itemize}
+    \item (\texttt{L\_meio\_m2\_sub\_1\_par}, \texttt{L\_meio\_PP}) If $\lambda(m^2-1) = 1$ (including all \texttt{PP} and \texttt{EE} pairs), then $L(m^2 - 1) = 0$;
+    \item (\texttt{L\_meio\_EP}) If $m-1 = p_1 p_2$ ($p_1 < p_2$ prime) and $m+1 = q$ prime, then $L(m^2 - 1) = 0$;
+    \item (\texttt{L\_meio\_PE}) If $m-1 = p$ prime and $m+1 = q_1 q_2$ ($q_1 < q_2$ prime), then $L(m^2 - 1) = -2$ (and $-1$ if $q_1 = q_2$).
+\end{itemize}
+\end{theorem}
+
+Hence $L(m^2 - 1)$ isolates Chen-type pairs (\texttt{PE}) cleanly, but collapses twin primes (\texttt{PP}) and double semiprimes (\texttt{EE}) onto the same value $0$.
+
+\begin{theorem}[Mod-$3$ Obstruction for Eisenstein Norms; \texttt{Invariancias.lean}]\label{thm:mod3}
+For all $a, b \in \Z$, $(a^2 - ab + b^2) \bmod 3 \neq 2$ (\texttt{norma\_eisenstein\_mod3}). Therefore no column $n = 6k - 1$ ($k \in \Z$) is a norm in $\Z[\omega]$ (\texttt{coluna\_6k\_sub\_1\_nao\_norma}), obstructing cyclic cubic $2$-torsion conductors on $6k - 1$ without introducing an auxiliary prime $\equiv 2 \pmod 3$.
+\end{theorem}
+
+\section{Resolution of Auxiliary Numerical Anomalies}\label{sec:anom}
+
+\begin{enumerate}
+    \item \textbf{Even-degree twin-prime deficit in $\F_q[T]$ ($q \equiv 3 \pmod 4$):} By Stickelberger's theorem on the discriminant of irreducible polynomials of even degree over $\F_q$, for $q \equiv 3 \pmod 4$ the leading twin-prime ratio acquires the exact factor $\frac{q(q-3)}{(q-1)^2}$. For $q = 7$, this yields $\frac{7/9}{\mathfrak{S}(7)} = 0.9351$ (explaining the observed $\sim 6\%$ deficit), and for $q = 3$ it predicts and confirms exactly $0$ even-degree twin primes in degrees $2$ and $4$.
+    \item \textbf{Finite-size Gram operator excess ($1.18$):} The $1.18$ excess observed in the Gram operator on $50$-rough integers is a finite-size localization effect caused by unprojected active primes $a \in \{23, \dots, 47\}$, decaying monotonically as the projection cutoff $M$ increases.
+    \item \textbf{Two-dimensional cutoff family $S_{\alpha,\beta}(x) = \sum_{n \le x} L_\alpha(n) L_\beta(n+2)$:} Testing $(\alpha, \beta) \in \{(1/2,1/2), (1/3,1/2), (1/2,1/3), (1/3,1/3), (1/4,1/2), (0.45,0.5)\}$ at $x = 10^5$ and $10^6$ confirms that $D_\alpha(x)/x \to C_{\mathrm{diag}}^{(\lambda)} \approx 0.574$ is universal for every $\alpha > 0$ (since $\int_1^{x^\alpha} A(t)^2/t\,dt$ converges exponentially fast), while $S_{\alpha,\beta}(x)$ changes sign and oscillates within $O(\sqrt{x})$ for all tested pairs.
+\end{enumerate}
+
+\section{Summary of Lean~4 Formalizations}
+
+Table~\ref{tab:lean} lists all five Lean~4 files accompanying this paper. Each compiles with exit code $0$, zero warnings, zero \texttt{sorry}, and only standard axioms.
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Formally verified Lean~4 modules accompanying this paper.}
+\label{tab:lean}
+\begin{tabular}{@{}lll@{}}
+\toprule
+File & Key Verified Theorems & Status \\
+\midrule
+\texttt{EquilibrioFamilia.lean} & \texttt{L\_de\_primo}, \texttt{L\_zero\_de\_par}, \texttt{S\_delta\_determinante} & 0 \texttt{sorry} \\
+\texttt{Diagonal.lean} & \texttt{D\_por\_divisores}, \texttt{identidade\_integral\_A2}, \texttt{cota\_inferior\_constante} & 0 \texttt{sorry} \\
+\texttt{Obstrucoes.lean} & \texttt{L\_w\_semiprimo}, \texttt{peso\_constante\_em\_razoes\_primas}, \texttt{certificado\_topo\_cota} & 0 \texttt{sorry} \\
+\texttt{CorteConjunto.lean} & \texttt{nao\_quadrado\_m2\_sub\_1}, \texttt{L\_meio\_par\_eq\_zero}, \texttt{L\_meio\_PP/PE/EP} & 0 \texttt{sorry} \\
+\texttt{Invariancias.lean} & \texttt{norma\_eisenstein\_mod3}, \texttt{coluna\_6k\_sub\_1\_nao\_norma}, \texttt{moebius\_mul\_four} & 0 \texttt{sorry} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{BettinChandee2018}
+S.~Bettin and V.~Chandee, \emph{Trilinear forms with Kloosterman fractions}, Adv.\ Math.\ \textbf{328} (2018), 1234--1262 (\texttt{arXiv:1502.00769}).
+
+\bibitem{Chen1973}
+J.-R.~Chen, \emph{On the representation of a larger even integer as the sum of a prime and the product of at most two primes}, Sci.\ Sinica \textbf{16} (1973), 157--176.
+
+\bibitem{Polymath2014}
+D.~H.~J.~Polymath, \emph{Variants of the Selberg sieve, and bounded intervals containing many primes}, Res.\ Math.\ Sci.\ \textbf{1} (2014), Art.~12.
+
+\bibitem{Selberg1949}
+A.~Selberg, \emph{On elementary methods in prime number theory and their limitations}, 11th Scand.\ Math.\ Congress (1949), 13--22.
+
+\bibitem{SawinShusterman2022}
+W.~Sawin and M.~Shusterman, \emph{On the Chowla and twin primes conjectures over $\F_q[T]$}, Ann.\ of Math.\ \textbf{196} (2022), 457--506.
+
+\bibitem{LiLiu2026}
+J.~Li and J.~Liu, \emph{Theorem $(1 + 1.9)$ on the Goldbach conjecture}, \texttt{arXiv:2606.05224} (2026).
+
+\end{thebibliography}
+
+\end{document}
